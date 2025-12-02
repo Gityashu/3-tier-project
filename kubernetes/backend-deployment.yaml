@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: 3-tier-app
+  labels:
+    app: backend
+    tier: backend
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+        tier: backend
+      annotations:
+        # Force pod restart when secret changes
+        secrets.example.com/version: "1"
+    spec:
+      # ✅ Use IAM Role for Service Account (IRSA)
+      serviceAccountName: backend-sa
+      
+      containers:
+      - name: backend
+        image: YOUR_DOCKER_USERNAME/3-tier-backend:latest
+        imagePullPolicy: Always
+        
+        # ✅ NO hardcoded secrets here!
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: PORT
+          value: "5050"
+        - name: AWS_REGION
+          value: "us-east-1"
+        
+        # ✅ Tell app where to find secrets
+        - name: SECRET_NAME
+          value: "3-tier-app/database"
+        
+        # ✅ Pod IAM Role (IRSA) credentials are auto-injected by EKS
+        # - AWS_ROLE_ARN (injected by EKS)
+        # - AWS_WEB_IDENTITY_TOKEN_FILE (injected by EKS)
+        
+        ports:
+        - name: http
+          containerPort: 5050
+          protocol: TCP
+        
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        
+        # ✅ Health probes
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        
+        # ✅ Security context
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        
+        # ✅ Temporary filesystem for logs
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      
+      # ✅ No secrets in pod spec!
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - backend
+              topologyKey: kubernetes.io/hostname

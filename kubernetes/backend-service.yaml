@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+  namespace: 3-tier-app
+  labels:
+    tier: backend
+spec:
+  type: ClusterIP
+  ports:
+  - port: 5050
+    targetPort: 5050
+    protocol: TCP
+  selector:
+    app: backend

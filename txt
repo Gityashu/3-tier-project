@@ -1,0 +1,64 @@
+3-tier-devops-project/
+│
+├── .env.example                    ← Template (COMMITTED)
+├── .env                           ← Actual secrets (GITIGNORED, LOCAL ONLY)
+├── .gitignore                     ← Excludes secrets
+├── docker-compose.yml            ← Local dev with .env
+│
+├── backend/
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   ├── package.json
+│   ├── server.js                 ← Reads from ENV or AWS Secrets
+│   ├── config.js                 ← Centralized config
+│   ├── secrets-manager.js        ← AWS Secrets Manager client
+│   ├── .env.example
+│   └── README.md
+│
+├── frontend/
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── .dockerignore
+│   ├── package.json
+│   ├── public/
+│   │   └── index.html
+│   └── src/
+│       ├── App.js
+│       ├── App.css
+│       └── index.js
+│
+├── database/
+│   ├── Dockerfile
+│   ├── init.sql                  ← Schema only (no credentials)
+│   └── README.md
+│
+├── kubernetes/
+│   ├── namespace.yaml
+│   ├── serviceaccount.yaml       ← IRSA setup
+│   ├── secret-sync.yaml          ← External Secrets Operator
+│   ├── database-deployment.yaml
+│   ├── database-service.yaml
+│   ├── backend-deployment.yaml   ← Mounts secrets from AWS
+│   ├── backend-service.yaml
+│   ├── frontend-deployment.yaml
+│   └── frontend-service.yaml
+│
+├── terraform/                     ← Optional: IaC for infrastructure
+│   ├── main.tf                   ← EKS, Secrets Manager, IAM
+│   ├── variables.tf
+│   ├── outputs.tf
+│   └── README.md
+│
+├── scripts/
+│   ├── setup-secrets.sh          ← Create AWS Secrets Manager secrets
+│   ├── setup-irsa.sh             ← Configure IRSA
+│   ├── deploy.sh                 ← Deploy with secret sync
+│   └── cleanup.sh                ← Clean up resources
+│
+├── Jenkinsfile
+├── README.md
+└── docs/
+    ├── SECRETS_STRATEGY.md       ← Secret management guide
+    ├── DEPLOYMENT.md             ← Deployment steps
+    └── TROUBLESHOOTING.md        ← Debug guide
+```
