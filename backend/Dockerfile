@@ -2,8 +2,9 @@
 FROM node:18-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --only=production
-
+#RUN npm ci --only=production
+RUN npm install --no-audit --prefer-offline --no-fund \
+  && npm cache clean --force
 # Production stage
 FROM node:18-alpine
 WORKDIR /app

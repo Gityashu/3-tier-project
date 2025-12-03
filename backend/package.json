@@ -4,15 +4,15 @@
   "description": "Backend API with AWS Secrets Manager integration",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node src/server.js",
     "dev": "nodemon server.js"
   },
   "dependencies": {
-    "express": "^4.18.2",
-    "pg": "^8.11.3",
+    "aws-sdk": "^2.1400.0",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
-    "aws-sdk": "^2.1400.0"
+    "express": "^4.18.2",
+    "pg": "^8.11.3"
   },
   "devDependencies": {
     "nodemon": "^3.0.2"

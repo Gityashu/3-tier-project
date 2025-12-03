@@ -1,13 +1,26 @@
 const express = require('express');
+const cors = require('cors');  
 const { initializeDatabase } = require('./config/database');
 
 const app = express();
+// CORS: allow frontend
+app.use(cors({
+  origin: 'http://localhost:3000',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+}));
 
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // ===== ROUTES =====
+
+
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'healthy' });
+});
 
 /**
  * Health check endpoint (for K8s probes)
@@ -65,6 +78,38 @@ app.get('/api/users', async (req, res) => {
       data: result.rows,
     });
   } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: error.message,
+    });
+  }
+});
+
+app.post('/api/users', async (req, res) => {
+  try {
+    const { name, email } = req.body;
+
+    if (!name || !email) {
+      return res.status(400).json({
+        success: false,
+        error: 'Name and email are required',
+      });
+    }
+
+    const pool = require('./config/database').getPool();
+
+    const DUMMY_PASSWORD_HASH = 'demo-password-hash';
+
+    const result = await pool.query(
+      'INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, username AS name, email',
+      [name, email, DUMMY_PASSWORD_HASH]
+    );
+    res.status(201).json({
+      success: true,
+      data: result.rows[0],
+    });
+  } catch (error) {
+    console.error('Error creating user:', error);
     res.status(500).json({
       success: false,
       error: error.message,
