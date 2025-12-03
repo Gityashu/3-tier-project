@@ -1,62 +1,105 @@
-ersion: '3.8'
+version: '3.9'
 
 services:
-  database:
-    image: postgres:15-alpine
-    container_name: 3-tier-db
+  # ===== PostgreSQL Database =====
+  postgres-local:
+    image: postgres:16-alpine
+    container_name: 3tier-postgres-local
     environment:
-      POSTGRES_DB: users_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: LocalDevPassword123!
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_INITDB_ARGS: "-c client_encoding=UTF8"
     ports:
-      - "5432:5432"
+      - "${DB_PORT}:5432"
     volumes:
-      - db_data:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
+    networks:
+      - 3tier-network
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
+  # ===== Backend Service =====
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: 3-tier-backend
+      args:
+        NODE_ENV: development
+    container_name: 3tier-backend-local
     environment:
-      NODE_ENV: development
-      DB_HOST: database
-      DB_PORT: 5432
-      DB_USER: postgres
-      DB_PASSWORD: LocalDevPassword123!
-      DB_NAME: users_db
+      NODE_ENV: ${NODE_ENV}
       PORT: 5050
+      DB_HOST: postgres-local
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      API_KEY: ${API_KEY}
+      LOG_LEVEL: ${LOG_LEVEL}
     ports:
-      - "5050:5050"
+      - "${BACKEND_PORT}:5050"
     depends_on:
-      database:
+      postgres-local:
         condition: service_healthy
     volumes:
+      # Mount source code for live reload
       - ./backend:/app
       - /app/node_modules
-    command: npm run dev
+    networks:
+      - 3tier-network
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
+  # ===== Frontend Service =====
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: 3-tier-frontend
+      args:
+        REACT_APP_API_URL: ${REACT_APP_API_URL}
+        NODE_ENV: development
+    container_name: 3tier-frontend-local
+    environment:
+      REACT_APP_API_URL: ${REACT_APP_API_URL}
+      NODE_ENV: development
     ports:
-      - "3000:80"
+      - "${FRONTEND_PORT}:3000"
     depends_on:
       - backend
-    environment:
-      - REACT_APP_API_URL=http://backend:5050
+    volumes:
+      # Mount source code for live reload
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - 3tier-network
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
-  db_data:
+  postgres_data:
+    driver: local
 
 networks:
-  default:
-    name: 3-tier-network
+  3tier-network:
+    driver: bridge
